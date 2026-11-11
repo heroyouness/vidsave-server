@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: vidsave-server
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: API_KEY
+        generateValue: true

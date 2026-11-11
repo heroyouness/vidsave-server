@@ -1,0 +1,252 @@
+"""Small private, single-worker resolver/proxy. No YouTube, cookies or login support."""
+import hmac
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode, urljoin
+
+import httpx
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import StreamingResponse, JSONResponse
+from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
+
+app = FastAPI(title="VidSave private server", docs_url=None, redoc_url=None, openapi_url=None)
+MAX_BYTES = 200 * 1024 * 1024
+TTL = 1800
+MAX_TICKETS = 32
+EXTRACTORS = "Instagram$,TikTok$,TikTokVM$,Facebook$,FacebookReel$,FacebookRedirectURL$,SnapchatSpotlight$"
+CDNS = ("cdninstagram.com", "fbcdn.net", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "byteoversea.com", "ibytedtos.com", "muscdn.com", "snapcdn.com", "sc-cdn.net")
+lock = threading.Lock()
+resolve_slots = threading.BoundedSemaphore(2)
+stream_slots = threading.BoundedSemaphore(2)
+tickets = {}
+attempts = deque()
+
+
+@app.exception_handler(httpx.HTTPError)
+async def upstream_error(request, exc):
+    return JSONResponse(status_code=502, content={"detail": "Unable to reach the video server; retry later"})
+
+
+def fail(code, text):
+    raise HTTPException(code, detail=text)
+
+
+def domain(host, base):
+    return host == base or host.endswith("." + base)
+
+
+def public_https(url):
+    try:
+        p = urlsplit(url)
+        if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443):
+            raise ValueError()
+        addresses = socket.getaddrinfo(p.hostname, 443, type=socket.SOCK_STREAM)
+        if not addresses or any(not ipaddress.ip_address(x[4][0]).is_global for x in addresses):
+            raise ValueError()
+    except (ValueError, OSError):
+        fail(422, "Invalid or non-public HTTPS address")
+    return p
+
+
+def canonical_social(raw):
+    try:
+        p = urlsplit(raw)
+        h = (p.hostname or "").lower()
+        if p.scheme != "https" or p.username or p.password or p.port not in (None, 443):
+            raise ValueError()
+    except ValueError:
+        fail(422, "Use a public HTTPS social video URL")
+    path = p.path
+    if domain(h, "instagram.com") and re.fullmatch(r"/(?:reel|reels|p|tv)/[A-Za-z0-9_-]+/?", path):
+        return "Instagram", urlunsplit(("https", "www.instagram.com", path, "", ""))
+    if domain(h, "tiktok.com") and (re.fullmatch(r"/@[^/]+/video/\d+/?", path) or h in ("vm.tiktok.com", "vt.tiktok.com") and re.fullmatch(r"/[A-Za-z0-9]+/?", path)):
+        return "TikTok", urlunsplit(("https", h, path, "", ""))
+    if domain(h, "snapchat.com") and re.fullmatch(r"/spotlight/[A-Za-z0-9_-]+/?", path):
+        return "Snapchat", urlunsplit(("https", "www.snapchat.com", path, "", ""))
+    if h in ("fb.watch", "www.fb.watch") and re.fullmatch(r"/[A-Za-z0-9_-]+/?", path):
+        return "Facebook", urlunsplit(("https", "fb.watch", path, "", ""))
+    if domain(h, "facebook.com"):
+        q = parse_qs(p.query)
+        if path.rstrip("/") in ("/watch", "/video.php") and re.fullmatch(r"\d+", q.get("v", [""])[0]):
+            return "Facebook", urlunsplit(("https", "www.facebook.com", path, urlencode({"v": q["v"][0]}), ""))
+        if re.fullmatch(r"/(?:reel/\d+|[^/]+/videos/\d+|share/[rv]/[A-Za-z0-9_-]+)/?", path):
+            return "Facebook", urlunsplit(("https", "www.facebook.com", path, "", ""))
+    fail(422, "Unsupported link. Use an individual Instagram reel/post, TikTok video, Facebook video or Snapchat Spotlight. YouTube is not supported.")
+
+
+def validate_media(url):
+    p = urlsplit(url)
+    h = (p.hostname or "").lower()
+    if not any(domain(h, d) for d in CDNS):
+        fail(422, "The video uses an unsupported media host")
+    public_https(url)
+
+
+def extract(url):
+    args = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--compat-options", "no-certifi",
+            "--use-extractors", EXTRACTORS, "--no-playlist", "--playlist-items", "1",
+            "--skip-download", "--dump-single-json", "--format", "best[protocol=https]",
+            "--socket-timeout", "12", "--retries", "0", "--extractor-retries", "0", "--no-warnings", "--", url]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=55, check=False)
+        if result.returncode != 0 or len(result.stdout) > 4_000_000:
+            fail(422, "The platform did not provide a downloadable public video. It may require login, be unavailable, or block this server.")
+        info = json.loads(result.stdout)
+    except subprocess.TimeoutExpired:
+        fail(504, "The platform took too long. Try again later.")
+    except (json.JSONDecodeError, OSError):
+        fail(502, "Unable to read the platform response")
+    if info.get("_type", "video") != "video" or info.get("is_live") or info.get("has_drm"):
+        fail(422, "Only individual, non-live, unprotected videos are supported")
+    if info.get("extractor_key") not in {"Instagram", "TikTok", "Facebook", "FacebookReel", "SnapchatSpotlight"}:
+        fail(422, "Unsupported video extractor")
+    if info.get("duration") and info["duration"] > 600:
+        fail(422, "Video exceeds the 10 minute limit")
+    if info.get("filesize") and info["filesize"] > MAX_BYTES:
+        fail(413, "Video exceeds the 200 MB limit")
+    media = info.get("url", "")
+    if info.get("ext") not in ("mp4", "webm", "mov") or info.get("vcodec") == "none" or info.get("acodec") == "none":
+        fail(422, "No single video file with sound is available")
+    validate_media(media)
+    headers = {k: v for k, v in info.get("http_headers", {}).items() if k.lower() in ("user-agent", "referer", "accept")}
+    return {"url": media, "headers": headers, "ext": info["ext"]}
+
+
+class ResolveBody(BaseModel):
+    url: str = Field(max_length=2048)
+    rights_confirmed: bool = False
+
+
+@app.get("/healthz")
+def health():
+    return {"ok": True, "version": "1.0", "configured": len(os.environ.get("API_KEY", "")) >= 32}
+
+
+@app.post("/v1/resolve")
+def resolve(body: ResolveBody, authorization: str = Header(default="")):
+    key = os.environ.get("API_KEY", "")
+    if len(key) < 32:
+        fail(503, "Set API_KEY to a random secret of at least 32 characters in hosting settings")
+    if not hmac.compare_digest(authorization.encode(), ("Bearer " + key).encode()):
+        fail(401, "Invalid server access key")
+    if not body.rights_confirmed:
+        fail(422, "Confirm that you are authorized to download through this method")
+    platform, url = canonical_social(body.url)
+    with lock:
+        now = time.monotonic()
+        while attempts and attempts[0] <= now - 60:
+            attempts.popleft()
+        if len(attempts) >= 6:
+            fail(429, "Private server limit: 6 requests per minute. Try again later.")
+        attempts.append(now)
+        for token in list(tickets):
+            if tickets[token]["expires"] <= now:
+                del tickets[token]
+        if len(tickets) >= MAX_TICKETS:
+            fail(429, "Server is full; wait for previous links to expire")
+    if not resolve_slots.acquire(blocking=False):
+        fail(429, "Server is busy; try again shortly")
+    try:
+        media = extract(url)
+    finally:
+        resolve_slots.release()
+    token = secrets.token_urlsafe(32)
+    filename = "VidSave_" + str(int(time.time())) + "." + media["ext"]
+    with lock:
+        if len(tickets) >= MAX_TICKETS:
+            fail(429, "Server is full")
+        tickets[token] = dict(media, expires=time.monotonic() + TTL, filename=filename)
+    return {"download_path": "/v1/media/" + token, "filename": filename,
+            "mime": "video/webm" if media["ext"] == "webm" else "video/quicktime" if media["ext"] == "mov" else "video/mp4",
+            "expires_in": TTL, "platform": platform}
+
+
+def open_upstream(client, url, headers):
+    for _ in range(5):
+        validate_media(url)
+        response = client.send(client.build_request("GET", url, headers=headers), stream=True)
+        if response.status_code in (301, 302, 303, 307, 308):
+            location = response.headers.get("location")
+            response.close()
+            if not location:
+                fail(502, "Invalid video redirect")
+            url = urljoin(url, location)
+            continue
+        return response
+    fail(502, "Too many video redirects")
+
+
+@app.get("/v1/media/{token}")
+def media(token: str, request: Request):
+    with lock:
+        ticket = tickets.get(token)
+        if not ticket or ticket["expires"] <= time.monotonic():
+            tickets.pop(token, None)
+            fail(410, "Download link expired; paste the original link again")
+        ticket = dict(ticket)
+    if not stream_slots.acquire(blocking=False):
+        fail(429, "Server is busy; retry shortly")
+    client = httpx.Client(timeout=httpx.Timeout(30, connect=15), follow_redirects=False)
+    try:
+        headers = dict(ticket["headers"])
+        headers["Accept-Encoding"] = "identity"
+        requested_range = request.headers.get("range")
+        if requested_range:
+            if not re.fullmatch(r"bytes=\d+-\d*", requested_range):
+                fail(416, "Unsupported byte range")
+            headers["Range"] = requested_range
+        response = open_upstream(client, ticket["url"], headers)
+        if response.status_code not in (200, 206):
+            response.close()
+            fail(502, "The platform refused the video; generate a new download link")
+        mime = response.headers.get("content-type", "").split(";")[0].lower()
+        if not (mime.startswith("video/") or mime == "application/octet-stream"):
+            response.close()
+            fail(502, "The platform returned something other than video")
+        length = response.headers.get("content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BYTES):
+            response.close()
+            fail(413, "Video exceeds the size limit")
+        content_range = response.headers.get("content-range", "")
+        total = content_range.rsplit("/", 1)[-1]
+        if total.isdigit() and int(total) > MAX_BYTES:
+            response.close()
+            fail(413, "Video exceeds the size limit")
+        outgoing = {"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="' + ticket["filename"] + '"', "X-Content-Type-Options": "nosniff"}
+        for k in ("content-length", "content-range", "accept-ranges"):
+            if k in response.headers:
+                outgoing[k] = response.headers[k]
+    except Exception:
+        client.close()
+        stream_slots.release()
+        raise
+    cleaned = threading.Event()
+    cleanup_lock = threading.Lock()
+    def cleanup():
+        with cleanup_lock:
+            if not cleaned.is_set():
+                cleaned.set()
+                response.close()
+                client.close()
+                stream_slots.release()
+    def chunks():
+        size = 0
+        try:
+            for chunk in response.iter_raw(64 * 1024):
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    raise RuntimeError("Video exceeded size limit")
+                yield chunk
+        finally:
+            cleanup()
+    return StreamingResponse(chunks(), status_code=response.status_code, media_type=mime, headers=outgoing, background=BackgroundTask(cleanup))

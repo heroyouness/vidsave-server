@@ -43,11 +43,13 @@ def fail(code, text):
     raise HTTPException(code, detail=text)
 
 
-def diagnose(stage, code):
+def diagnose(stage, code, media_host=None):
     # Only fixed operational labels are recorded, never stderr, URLs or secrets.
     with lock:
         last_failure.clear()
         last_failure.update(stage=stage, code=code, at=time.monotonic())
+        if media_host and re.fullmatch(r"[a-z0-9.-]{1,253}", media_host):
+            last_failure["media_host"] = media_host
     print("VidSave diagnostic: " + stage + "/" + code, flush=True)
 
 
@@ -124,8 +126,8 @@ def canonical_social(raw):
 def validate_media(url):
     p = urlsplit(url)
     h = (p.hostname or "").lower()
-    if not (any(domain(h, d) for d in CDNS) or re.fullmatch(r"v[0-9]+(?:-[a-z0-9]+)*\.tiktok\.com", h)):
-        diagnose("media", "MEDIA_HOST_UNSUPPORTED")
+    if not (any(domain(h, d) for d in CDNS) or domain(h, "tiktok.com")):
+        diagnose("media", "MEDIA_HOST_UNSUPPORTED", media_host=h)
         fail(422, "The video uses an unsupported media host")
     public_https(url)
 
@@ -178,7 +180,9 @@ def health():
     with lock:
         diagnostic = ({"stage": last_failure["stage"], "code": last_failure["code"],
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
-    return {"ok": True, "version": "1.0.2", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+        if diagnostic and "media_host" in last_failure:
+            diagnostic["media_host"] = last_failure["media_host"]
+    return {"ok": True, "version": "1.0.3", "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 

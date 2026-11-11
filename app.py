@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from collections import deque
-from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode, urljoin
+from urllib.parse import urlsplit, urlunsplit, parse_qs, urlencode, urljoin, unquote
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -24,8 +24,8 @@ app = FastAPI(title="VidSave private server", docs_url=None, redoc_url=None, ope
 MAX_BYTES = 200 * 1024 * 1024
 TTL = 1800
 MAX_TICKETS = 32
-EXTRACTORS = "Instagram$,TikTok$,vm\\.tiktok$,facebook$,facebook:reel$,FacebookRedirectURL$,SnapchatSpotlight$"
-CDNS = ("cdninstagram.com", "fbcdn.net", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "byteoversea.com", "ibytedtos.com", "muscdn.com", "snapcdn.com", "sc-cdn.net")
+EXTRACTORS = "Instagram$,TikTok$,vm\\.tiktok$,facebook$,facebook:reel$,FacebookRedirectURL$,SnapchatSpotlight$,twitter$,dailymotion$"
+CDNS = ("cdninstagram.com", "fbcdn.net", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "byteoversea.com", "ibytedtos.com", "muscdn.com", "snapcdn.com", "sc-cdn.net", "twimg.com", "dmcdn.net")
 lock = threading.Lock()
 resolve_slots = threading.BoundedSemaphore(2)
 stream_slots = threading.BoundedSemaphore(2)
@@ -65,6 +65,10 @@ def classify_extractor_failure(stderr):
         return "UPSTREAM_RATE_LIMIT"
     if "requested format is not available" in text:
         return "NO_PROGRESSIVE_VIDEO"
+    if "no video formats found" in text:
+        return "NO_VIDEO_FORMATS"
+    if "unable to extract next.js data" in text:
+        return "PLATFORM_PAGE_LAYOUT_UNSUPPORTED"
     if "unable to extract" in text and ("rehydration" in text or "webpage video data" in text):
         return "WEBPAGE_VIDEO_DATA_MISSING"
     if "unexpected response from webpage" in text or "empty response" in text:
@@ -105,13 +109,13 @@ def canonical_social(raw):
             raise ValueError()
     except ValueError:
         fail(422, "Use a public HTTPS social video URL")
-    path = p.path
+    path = unquote(p.path)
     if domain(h, "instagram.com") and re.fullmatch(r"/(?:reel|reels|p|tv)/[A-Za-z0-9_-]+/?", path):
         return "Instagram", urlunsplit(("https", "www.instagram.com", path, "", ""))
     if domain(h, "tiktok.com") and (re.fullmatch(r"/@[^/]+/video/\d+/?", path) or h in ("vm.tiktok.com", "vt.tiktok.com") and re.fullmatch(r"/[A-Za-z0-9]+/?", path)):
         return "TikTok", urlunsplit(("https", h, path, "", ""))
-    if domain(h, "snapchat.com") and re.fullmatch(r"/spotlight/[A-Za-z0-9_-]+/?", path):
-        return "Snapchat", urlunsplit(("https", "www.snapchat.com", path, "", ""))
+    if domain(h, "snapchat.com") and re.fullmatch(r"/(?:@[A-Za-z0-9_.-]+/)?spotlight/[A-Za-z0-9_-]+/?", path):
+        return "Snapchat", "https://www.snapchat.com/spotlight/" + path.rstrip("/").split("/")[-1]
     if h in ("fb.watch", "www.fb.watch") and re.fullmatch(r"/[A-Za-z0-9_-]+/?", path):
         return "Facebook", urlunsplit(("https", "fb.watch", path, "", ""))
     if domain(h, "facebook.com"):
@@ -120,7 +124,17 @@ def canonical_social(raw):
             return "Facebook", urlunsplit(("https", "www.facebook.com", path, urlencode({"v": q["v"][0]}), ""))
         if re.fullmatch(r"/(?:reel/\d+|[^/]+/videos/\d+|share/[rv]/[A-Za-z0-9_-]+)/?", path):
             return "Facebook", urlunsplit(("https", "www.facebook.com", path, "", ""))
-    fail(422, "Unsupported link. Use an individual Instagram reel/post, TikTok video, Facebook video or Snapchat Spotlight. YouTube is not supported.")
+    if domain(h, "x.com") or domain(h, "twitter.com"):
+        match = re.fullmatch(r"/(?:[A-Za-z0-9_]+|i/web)/status/(\d+)(/video/\d+)?/?", path)
+        if match:
+            return "Twitter/X", "https://x.com/i/status/" + match[1] + (match[2] or "")
+    if domain(h, "dailymotion.com"):
+        match = re.fullmatch(r"/video/([A-Za-z0-9]+)(?:_[^/]*)?/?", path)
+        if match:
+            return "Dailymotion", "https://www.dailymotion.com/video/" + match[1]
+    if domain(h, "dai.ly") and re.fullmatch(r"/[A-Za-z0-9]+/?", path):
+        return "Dailymotion", "https://www.dailymotion.com/video/" + path.strip("/")
+    fail(422, "Unsupported public video link. YouTube and private/login-required content are not supported.")
 
 
 def validate_media(url):
@@ -152,7 +166,7 @@ def extract(url):
     if info.get("_type", "video") != "video" or info.get("is_live") or info.get("has_drm"):
         diagnose("extract", "NONVIDEO_LIVE_OR_PROTECTED")
         fail(422, "Only individual, non-live, unprotected videos are supported")
-    if info.get("extractor_key") not in {"Instagram", "TikTok", "Facebook", "FacebookReel", "SnapchatSpotlight"}:
+    if info.get("extractor_key") not in {"Instagram", "TikTok", "Facebook", "FacebookReel", "SnapchatSpotlight", "Twitter", "Dailymotion"}:
         diagnose("extract", "UNSUPPORTED_EXTRACTOR")
         fail(422, "Unsupported video extractor")
     if info.get("duration") and info["duration"] > 600:
@@ -182,7 +196,7 @@ def health():
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
         if diagnostic and "media_host" in last_failure:
             diagnostic["media_host"] = last_failure["media_host"]
-    return {"ok": True, "version": "1.0.3", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+    return {"ok": True, "version": "1.1.0", "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 

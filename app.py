@@ -23,7 +23,7 @@ app = FastAPI(title="VidSave private server", docs_url=None, redoc_url=None, ope
 MAX_BYTES = 200 * 1024 * 1024
 TTL = 1800
 MAX_TICKETS = 32
-EXTRACTORS = "Instagram$,TikTok$,TikTokVM$,Facebook$,FacebookReel$,FacebookRedirectURL$,SnapchatSpotlight$"
+EXTRACTORS = "Instagram$,TikTok$,vm\\.tiktok$,facebook$,facebook:reel$,FacebookRedirectURL$,SnapchatSpotlight$"
 CDNS = ("cdninstagram.com", "fbcdn.net", "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "byteoversea.com", "ibytedtos.com", "muscdn.com", "snapcdn.com", "sc-cdn.net")
 lock = threading.Lock()
 resolve_slots = threading.BoundedSemaphore(2)
@@ -87,7 +87,7 @@ def canonical_social(raw):
 def validate_media(url):
     p = urlsplit(url)
     h = (p.hostname or "").lower()
-    if not any(domain(h, d) for d in CDNS):
+    if not (any(domain(h, d) for d in CDNS) or re.fullmatch(r"v[0-9]+(?:-[a-z0-9]+)*\.tiktok\.com", h)):
         fail(422, "The video uses an unsupported media host")
     public_https(url)
 
@@ -129,7 +129,7 @@ class ResolveBody(BaseModel):
 
 @app.get("/healthz")
 def health():
-    return {"ok": True, "version": "1.0", "configured": len(os.environ.get("API_KEY", "")) >= 32}
+    return {"ok": True, "version": "1.0.1", "configured": len(os.environ.get("API_KEY", "")) >= 32}
 
 
 @app.post("/v1/resolve")

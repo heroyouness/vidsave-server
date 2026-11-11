@@ -146,7 +146,42 @@ def validate_media(url):
     public_https(url)
 
 
+def facebook_video_url(url):
+    """Unshorten only Facebook's own share URLs, never a general redirect proxy."""
+    p = urlsplit(url)
+    if not ((domain(p.hostname or "", "facebook.com") and p.path.startswith("/share/"))
+            or domain(p.hostname or "", "fb.watch")):
+        return url
+    with httpx.Client(timeout=httpx.Timeout(20, connect=12), follow_redirects=False) as client:
+        current = url
+        for _ in range(6):
+            p = public_https(current)
+            host = (p.hostname or "").lower()
+            if not (domain(host, "facebook.com") or domain(host, "fb.watch")):
+                diagnose("input", "FACEBOOK_REDIRECT_OUTSIDE_PLATFORM")
+                fail(422, "Facebook share redirected outside Facebook")
+            if domain(host, "facebook.com") and not p.path.startswith("/share/"):
+                try:
+                    platform, canonical = canonical_social(current)
+                    if platform == "Facebook":
+                        return canonical
+                except HTTPException:
+                    pass
+                diagnose("input", "FACEBOOK_SHARE_LOGIN_OR_UNSUPPORTED")
+                fail(422, "Facebook did not redirect to a supported public video; it may require login")
+            with client.stream("GET", current, headers={"User-Agent": "Mozilla/5.0"}) as response:
+                location = response.headers.get("location")
+                if response.status_code in (301, 302, 303, 307, 308) and location:
+                    current = urljoin(current, location)
+                    continue
+                diagnose("input", "FACEBOOK_SHARE_NOT_RESOLVED")
+                fail(422, "The Facebook share link did not resolve to a public video")
+    diagnose("input", "FACEBOOK_SHARE_REDIRECT_LIMIT")
+    fail(422, "Too many Facebook share redirects")
+
+
 def extract(url):
+    url = facebook_video_url(url)
     args = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--compat-options", "no-certifi",
             "--use-extractors", EXTRACTORS, "--no-playlist", "--playlist-items", "1",
             "--skip-download", "--dump-single-json", "--format", "best[protocol=https]",
@@ -196,7 +231,7 @@ def health():
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
         if diagnostic and "media_host" in last_failure:
             diagnostic["media_host"] = last_failure["media_host"]
-    return {"ok": True, "version": "1.1.0", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+    return {"ok": True, "version": "1.1.1", "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 

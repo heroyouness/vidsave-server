@@ -1,5 +1,6 @@
 """Small private, single-worker resolver/proxy. No YouTube, cookies or login support."""
 import hmac
+import importlib.util
 import ipaddress
 import json
 import os
@@ -30,6 +31,7 @@ resolve_slots = threading.BoundedSemaphore(2)
 stream_slots = threading.BoundedSemaphore(2)
 tickets = {}
 attempts = deque()
+last_failure = {}
 
 
 @app.exception_handler(httpx.HTTPError)
@@ -39,6 +41,41 @@ async def upstream_error(request, exc):
 
 def fail(code, text):
     raise HTTPException(code, detail=text)
+
+
+def diagnose(stage, code):
+    # Only fixed operational labels are recorded, never stderr, URLs or secrets.
+    with lock:
+        last_failure.clear()
+        last_failure.update(stage=stage, code=code, at=time.monotonic())
+    print("VidSave diagnostic: " + stage + "/" + code, flush=True)
+
+
+def classify_extractor_failure(stderr):
+    text = stderr.lower()
+    if "no suitable extractor" in text:
+        return "EXTRACTOR_CONFIG"
+    if "ip address is blocked" in text:
+        return "PLATFORM_IP_BLOCKED"
+    if "http error 403" in text or "403 forbidden" in text:
+        return "UPSTREAM_403"
+    if "429" in text or "too many requests" in text:
+        return "UPSTREAM_RATE_LIMIT"
+    if "requested format is not available" in text:
+        return "NO_PROGRESSIVE_VIDEO"
+    if "unable to extract" in text and ("rehydration" in text or "webpage video data" in text):
+        return "WEBPAGE_VIDEO_DATA_MISSING"
+    if "unexpected response from webpage" in text or "empty response" in text:
+        return "UNEXPECTED_WEBPAGE"
+    if "login" in text or "log in" in text or "fresh cookies" in text:
+        return "LOGIN_OR_SESSION_REQUIRED"
+    if "not available in your country" in text or "geo restricted" in text:
+        return "REGION_UNAVAILABLE"
+    if "certificate_verify_failed" in text:
+        return "TLS_CERTIFICATE_ERROR"
+    if "timed out" in text:
+        return "NETWORK_TIMEOUT"
+    return "PLATFORM_EXTRACTION_FAILED"
 
 
 def domain(host, base):
@@ -88,6 +125,7 @@ def validate_media(url):
     p = urlsplit(url)
     h = (p.hostname or "").lower()
     if not (any(domain(h, d) for d in CDNS) or re.fullmatch(r"v[0-9]+(?:-[a-z0-9]+)*\.tiktok\.com", h)):
+        diagnose("media", "MEDIA_HOST_UNSUPPORTED")
         fail(422, "The video uses an unsupported media host")
     public_https(url)
 
@@ -100,22 +138,30 @@ def extract(url):
     try:
         result = subprocess.run(args, capture_output=True, text=True, timeout=55, check=False)
         if result.returncode != 0 or len(result.stdout) > 4_000_000:
+            diagnose("extract", classify_extractor_failure(getattr(result, "stderr", "")) if result.returncode else "EXTRACTOR_OUTPUT_TOO_LARGE")
             fail(422, "The platform did not provide a downloadable public video. It may require login, be unavailable, or block this server.")
         info = json.loads(result.stdout)
     except subprocess.TimeoutExpired:
+        diagnose("extract", "EXTRACTION_TIMEOUT")
         fail(504, "The platform took too long. Try again later.")
     except (json.JSONDecodeError, OSError):
+        diagnose("extract", "INVALID_EXTRACTOR_RESPONSE")
         fail(502, "Unable to read the platform response")
     if info.get("_type", "video") != "video" or info.get("is_live") or info.get("has_drm"):
+        diagnose("extract", "NONVIDEO_LIVE_OR_PROTECTED")
         fail(422, "Only individual, non-live, unprotected videos are supported")
     if info.get("extractor_key") not in {"Instagram", "TikTok", "Facebook", "FacebookReel", "SnapchatSpotlight"}:
+        diagnose("extract", "UNSUPPORTED_EXTRACTOR")
         fail(422, "Unsupported video extractor")
     if info.get("duration") and info["duration"] > 600:
+        diagnose("extract", "DURATION_LIMIT")
         fail(422, "Video exceeds the 10 minute limit")
     if info.get("filesize") and info["filesize"] > MAX_BYTES:
+        diagnose("extract", "FILE_SIZE_LIMIT")
         fail(413, "Video exceeds the 200 MB limit")
     media = info.get("url", "")
     if info.get("ext") not in ("mp4", "webm", "mov") or info.get("vcodec") == "none" or info.get("acodec") == "none":
+        diagnose("extract", "NO_PROGRESSIVE_VIDEO")
         fail(422, "No single video file with sound is available")
     validate_media(media)
     headers = {k: v for k, v in info.get("http_headers", {}).items() if k.lower() in ("user-agent", "referer", "accept")}
@@ -129,7 +175,12 @@ class ResolveBody(BaseModel):
 
 @app.get("/healthz")
 def health():
-    return {"ok": True, "version": "1.0.1", "configured": len(os.environ.get("API_KEY", "")) >= 32}
+    with lock:
+        diagnostic = ({"stage": last_failure["stage"], "code": last_failure["code"],
+                       "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
+    return {"ok": True, "version": "1.0.2", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+            "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
+            "last_failure": diagnostic}
 
 
 @app.post("/v1/resolve")
@@ -207,6 +258,7 @@ def media(token: str, request: Request):
             headers["Range"] = requested_range
         response = open_upstream(client, ticket["url"], headers)
         if response.status_code not in (200, 206):
+            diagnose("media", "MEDIA_HTTP_" + str(response.status_code))
             response.close()
             fail(502, "The platform refused the video; generate a new download link")
         mime = response.headers.get("content-type", "").split(";")[0].lower()

@@ -2,6 +2,7 @@
 import hmac
 import importlib.util
 import ipaddress
+import unicodedata
 import json
 import os
 import re
@@ -180,6 +181,12 @@ def facebook_video_url(url):
     fail(422, "Too many Facebook share redirects")
 
 
+def source_title(value):
+    if not isinstance(value, str):
+        return ""
+    return " ".join("".join(c if unicodedata.category(c) not in {"Cc", "Cs"} and c not in "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069" else " " for c in value).split())[:180]
+
+
 def extract(url):
     url = facebook_video_url(url)
     args = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--compat-options", "no-certifi",
@@ -216,7 +223,7 @@ def extract(url):
         fail(422, "No single video file with sound is available")
     validate_media(media)
     headers = {k: v for k, v in info.get("http_headers", {}).items() if k.lower() in ("user-agent", "referer", "accept")}
-    return {"url": media, "headers": headers, "ext": info["ext"]}
+    return {"url": media, "headers": headers, "ext": info["ext"], "title": source_title(info.get("title"))}
 
 
 class ResolveBody(BaseModel):
@@ -231,7 +238,7 @@ def health():
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
         if diagnostic and "media_host" in last_failure:
             diagnostic["media_host"] = last_failure["media_host"]
-    return {"ok": True, "version": "1.1.1", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+    return {"ok": True, "version": "1.1.2", "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 
@@ -272,7 +279,7 @@ def resolve(body: ResolveBody, authorization: str = Header(default="")):
         tickets[token] = dict(media, expires=time.monotonic() + TTL, filename=filename)
     return {"download_path": "/v1/media/" + token, "filename": filename,
             "mime": "video/webm" if media["ext"] == "webm" else "video/quicktime" if media["ext"] == "mov" else "video/mp4",
-            "expires_in": TTL, "platform": platform}
+            "expires_in": TTL, "platform": platform, "title": source_title(media.get("title"))}
 
 
 def open_upstream(client, url, headers):

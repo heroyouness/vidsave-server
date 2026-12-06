@@ -7,3 +7,9 @@ services:
     envVars:
       - key: API_KEY
         generateValue: true
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        sync: false
+      - key: PLAY_ALLOWED_CERT_SHA256
+        sync: false
+      - key: PLAY_MIN_VERSION_CODE
+        value: "18"

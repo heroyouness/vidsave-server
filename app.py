@@ -238,7 +238,7 @@ def health():
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
         if diagnostic and "media_host" in last_failure:
             diagnostic["media_host"] = last_failure["media_host"]
-    return {"ok": True, "version": "1.1.2", "configured": len(os.environ.get("API_KEY", "")) >= 32,
+    return {"ok": True, "version": "1.2.0", "public_service_configured": public_api.configured(), "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 
@@ -250,9 +250,13 @@ def resolve(body: ResolveBody, authorization: str = Header(default="")):
         fail(503, "Set API_KEY to a random secret of at least 32 characters in hosting settings")
     if not hmac.compare_digest(authorization.encode(), ("Bearer " + key).encode()):
         fail(401, "Invalid server access key")
-    if not body.rights_confirmed:
+    return create_ticket(body.url, body.rights_confirmed)
+
+
+def create_ticket(raw, rights_confirmed):
+    if not rights_confirmed:
         fail(422, "Confirm that you are authorized to download through this method")
-    platform, url = canonical_social(body.url)
+    platform, url = canonical_social(raw)
     with lock:
         now = time.monotonic()
         while attempts and attempts[0] <= now - 60:
@@ -362,3 +366,7 @@ def media(token: str, request: Request):
         finally:
             cleanup()
     return StreamingResponse(chunks(), status_code=response.status_code, media_type=mime, headers=outgoing, background=BackgroundTask(cleanup))
+
+
+import public_api
+public_api.register(app, canonical_social, create_ticket)

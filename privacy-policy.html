@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Vidnaro: Downloader & Player</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --card-bg: #151d2a;
+            --card-border: #26334d;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #8b5cf6;
+            --accent-glow: rgba(139, 92, 246, 0.15);
+            --badge-bg: rgba(139, 92, 246, 0.12);
+            --badge-text: #a78bfa;
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg: #f8fafc;
+                --card-bg: #ffffff;
+                --card-border: #e2e8f0;
+                --text-main: #0f172a;
+                --text-muted: #64748b;
+                --accent: #6d28d9;
+                --accent-glow: rgba(109, 40, 217, 0.08);
+                --badge-bg: rgba(109, 40, 217, 0.08);
+                --badge-text: #6d28d9;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.75;
+            padding: 40px 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .wrapper {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 32px 24px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.2);
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            font-size: 0.82rem;
+            font-weight: 600;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 16px;
+        }
+
+        .brand-badge::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: var(--badge-text);
+            border-radius: 50%;
+        }
+
+        h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        .meta {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+        }
+
+        .section-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            transition: border-color 0.2s ease;
+        }
+
+        .section-card:hover {
+            border-color: var(--accent);
+        }
+
+        h2 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        p {
+            color: var(--text-main);
+            font-size: 0.98rem;
+            margin-bottom: 14px;
+            font-weight: 400;
+        }
+
+        p:last-child {
+            margin-bottom: 0;
+        }
+
+        ul {
+            padding-left: 20px;
+            margin-bottom: 14px;
+        }
+
+        li {
+            margin-bottom: 8px;
+            font-size: 0.98rem;
+        }
+
+        code {
+            font-family: monospace;
+            background: rgba(139, 92, 246, 0.1);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            color: var(--accent);
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .contact-box {
+            background: linear-gradient(135deg, var(--card-bg), var(--accent-glow));
+            border: 1px solid var(--accent);
+            text-align: center;
+            padding: 36px 24px;
+            border-radius: 24px;
+            margin-top: 40px;
+        }
+
+        .contact-box h3 {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+        }
+
+        .email-btn {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 12px 28px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+            border-radius: 14px;
+            text-decoration: none;
+            box-shadow: 0 10px 20px -5px var(--accent-glow);
+            transition: transform 0.2s ease;
+        }
+
+        .email-btn:hover {
+            transform: translateY(-2px);
+            text-decoration: none;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="wrapper">
+        <!-- Header -->
+        <div class="header">
+            <div class="brand-badge">Official Legal Document</div>
+            <h1>Privacy Policy</h1>
+            <div class="meta">Vidnaro: Downloader & Player • Last Updated: 12 November 2026</div>
+        </div>
+
+        <!-- Sections -->
+        <div class="section-card" id="s1">
+            <h2>1. About This Policy</h2>
+            <p>Vidnaro provides the Vidnaro: Downloader & Player Android app. This policy explains how information is handled when you save links, download permitted videos, play local files, use the built-in browser, or contact us.</p>
+            <p><strong>Publisher:</strong> Vidnaro<br><strong>Privacy Contact:</strong> info@epartpal.com</p>
+            <p>The app requires no Vidnaro account registration, social sign-in, or passwords. Connecting to external websites or third-party video sources allows those platforms and network hosts to process requests as necessary to provide requested content.</p>
+        </div>
+
+        <div class="section-card" id="s2">
+            <h2>2. Information Stored on Your Device</h2>
+            <p>The app stores saved links, download history and status, video titles and filenames, local file references, playback state, and settings needed for its features locally on your device. Your selected interface language is stored locally for your next visit. Folder permissions you grant through Android are used to reopen selected local files or WhatsApp Status folders.</p>
+            <p>The clipboard is read when you choose Paste. A link you share to Vidnaro is processed locally to perform the action you select. We do not ask for your social account passwords, contacts, SMS messages, precise location, microphone, or camera access.</p>
+        </div>
+
+        <div class="section-card" id="s3">
+            <h2>3. Downloads and the Vidnaro Download Service</h2>
+            <p>Direct video downloads contact the source website directly. For supported social-video downloads, the app sends the video link and your confirmation of permission to the publisher-operated HTTPS download service. Google Play Integrity verifies the app and device before a download is authorized. Google receives information needed for its app, device, and licensing checks; our service receives the resulting integrity token and verdict for security and abuse prevention.</p>
+            <p>Vidnaro and its hosting provider (including Render) can receive network information such as your IP address and request timing. Verification challenges and pending video tickets are held temporarily in server memory (up to 2 minutes and 30 minutes respectively). Tokens are not intentionally logged by the application server. Google’s Privacy Policy applies to its verification service: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a>.</p>
+        </div>
+
+        <div class="section-card" id="s4">
+            <h2>4. Local Videos and WhatsApp</h2>
+            <p>Video playback takes place locally on your device. The app library reads app-owned downloads and available app-created files; it does not request unrestricted access to every video on your phone. You choose any additional video or folder using Android’s file picker.</p>
+            <p>WhatsApp chat videos and locally available Status files are copied only after you select them and confirm saving. These features do not read your chat messages or upload selected local files to any server.</p>
+        </div>
+
+        <div class="section-card" id="s5">
+            <h2>5. Built-in Browser and External Websites</h2>
+            <p>The built-in browser connects directly to websites you choose. Websites can receive your IP address, browser information, and interactions, and may use cookies, local storage, or their own sign-in forms. Third-party cookies are disabled in the built-in browser.</p>
+            <p>Opening a link outside the app passes the selected link to another app or browser on your phone. Vidnaro does not operate those external services and does not control their content or data practices.</p>
+        </div>
+
+        <div class="section-card" id="s6">
+            <h2>6. Permissions and Download Notifications</h2>
+            <p>Internet access supports browsing and downloads. Android’s file and folder picker grants access to the items you select; the app does not request broad storage or <code>READ_MEDIA_VIDEO</code> permission.</p>
+            <p>If you allow notifications, Vidnaro can show download progress, video titles, completion status, and a Cancel action. A foreground data-sync service monitors user-started <code>DownloadManager</code> transfers while active. Notification settings can be managed in Android System Settings.</p>
+        </div>
+
+        <div class="section-card" id="s7">
+            <h2>7. Sharing, Advertising, and Support</h2>
+            <p>We do not sell personal information handled by the app. Information is sent to websites and the Vidnaro download service only as needed for the online features you request.</p>
+            <p>If you email info@epartpal.com, we receive your email address and any details or attachments you choose to send. We use them solely to respond to and investigate your request.</p>
+        </div>
+
+        <div class="section-card" id="s8">
+            <h2>8. Storage, Retention, and Security</h2>
+            <p>Local settings and metadata remain until you remove the relevant records, clear app storage, or uninstall the app. Removing a saved link or history entry does not delete its downloaded video file. Public downloaded files remain in <code>Downloads / Vidnaro</code> and must be deleted separately using a File Manager.</p>
+            <p>Android backup and device transfer of the app’s private data are disabled. The app uses HTTPS for supported network connections and Android’s app sandbox for private local data.</p>
+        </div>
+
+        <div class="section-card" id="s9">
+            <h2>9. Your Choices and Privacy Rights</h2>
+            <ul>
+                <li>You can remove saved links and history entries or delete downloaded files separately.</li>
+                <li>You can revoke file/folder access and notification permissions through Android settings.</li>
+                <li>Depending on your location, applicable law may give you rights to request access, correction, deletion, restriction, or portability of personal information.</li>
+            </ul>
+        </div>
+
+        <div class="section-card" id="s10">
+            <h2>10. Children's Privacy</h2>
+            <p>Vidnaro is not directed at children. Use of the app must meet applicable age and consent requirements. If you believe a child has sent personal information to us, contact info@epartpal.com so we can address it promptly.</p>
+        </div>
+
+        <!-- Contact Box -->
+        <div class="contact-box">
+            <h3>Questions or Support?</h3>
+            <p>If you have any questions regarding this Privacy Policy, feel free to contact us.</p>
+            <a href="mailto:info@epartpal.com" class="email-btn">Contact Privacy Officer</a>
+        </div>
+
+        <div class="footer">
+            © Vidnaro. All rights reserved. • Publisher: Vidnaro
+        </div>
+    </div>
+
+</body>
+</html>

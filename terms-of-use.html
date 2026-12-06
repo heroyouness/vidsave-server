@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms of Use — Vidnaro: Downloader & Player</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --card-bg: #151d2a;
+            --card-border: #26334d;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #8b5cf6;
+            --accent-glow: rgba(139, 92, 246, 0.15);
+            --badge-bg: rgba(139, 92, 246, 0.12);
+            --badge-text: #a78bfa;
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg: #f8fafc;
+                --card-bg: #ffffff;
+                --card-border: #e2e8f0;
+                --text-main: #0f172a;
+                --text-muted: #64748b;
+                --accent: #6d28d9;
+                --accent-glow: rgba(109, 40, 217, 0.08);
+                --badge-bg: rgba(109, 40, 217, 0.08);
+                --badge-text: #6d28d9;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.75;
+            padding: 40px 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .wrapper {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 32px 24px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.2);
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            font-size: 0.82rem;
+            font-weight: 600;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 16px;
+        }
+
+        .brand-badge::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: var(--badge-text);
+            border-radius: 50%;
+        }
+
+        h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+        }
+
+        .meta {
+            color: var(--text-muted);
+            font-size: 0.92rem;
+        }
+
+        .section-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            transition: border-color 0.2s ease;
+        }
+
+        .section-card:hover {
+            border-color: var(--accent);
+        }
+
+        h2 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        p {
+            color: var(--text-main);
+            font-size: 0.98rem;
+            margin-bottom: 14px;
+            font-weight: 400;
+        }
+
+        p:last-child {
+            margin-bottom: 0;
+        }
+
+        ul {
+            padding-left: 20px;
+            margin-bottom: 14px;
+        }
+
+        li {
+            margin-bottom: 8px;
+            font-size: 0.98rem;
+        }
+
+        code {
+            font-family: monospace;
+            background: rgba(139, 92, 246, 0.1);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            color: var(--accent);
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .contact-box {
+            background: linear-gradient(135deg, var(--card-bg), var(--accent-glow));
+            border: 1px solid var(--accent);
+            text-align: center;
+            padding: 36px 24px;
+            border-radius: 24px;
+            margin-top: 40px;
+        }
+
+        .contact-box h3 {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+        }
+
+        .email-btn {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 12px 28px;
+            background: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+            border-radius: 14px;
+            text-decoration: none;
+            box-shadow: 0 10px 20px -5px var(--accent-glow);
+            transition: transform 0.2s ease;
+        }
+
+        .email-btn:hover {
+            transform: translateY(-2px);
+            text-decoration: none;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="wrapper">
+        <!-- Header -->
+        <div class="header">
+            <div class="brand-badge">User Agreement</div>
+            <h1>Terms of Use</h1>
+            <div class="meta">Vidnaro: Downloader & Player • Last Updated: 12 November 2026</div>
+        </div>
+
+        <!-- Sections -->
+        <div class="section-card">
+            <h2>1. About These Terms</h2>
+            <p>These Terms of Use govern your use of Vidnaro: Downloader & Player, provided under the publisher name Vidnaro. Read them together with the separate Privacy Policy. If you do not agree to these terms, do not use the app.</p>
+            <p>You must have the legal capacity to use the app, meet applicable age requirements, and comply with the age rules of services you access. If you are a minor, obtain a parent’s or guardian’s permission where required by law.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>2. What the App Provides</h2>
+            <p>Vidnaro lets you save links, play accessible local videos, browse websites, copy selected local WhatsApp media, and request permitted downloads from supported sources. Supported social-video downloads use our download service and require a licensed Google Play installation on a device that passes Google Play Integrity checks.</p>
+            <p>The app is a technical tool; it does not grant ownership of videos, a copyright licence, or permission to disregard a website’s rules.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>3. Your Permission to Use the App</h2>
+            <p>Subject to these terms and applicable law, you may install and use the app for lawful purposes. Rights in the app’s original code and branding remain with their respective owners.</p>
+            <p>Do not misrepresent the app as another developer’s product, remove ownership notices unlawfully, distribute a modified copy as an official release, or misuse our name or logo.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>4. Video Rights and Permitted Downloads</h2>
+            <p>Save, copy, play or share content only if you own it, hold the necessary authorization, or have another lawful basis, and the source permits the method you use. Public availability alone does not grant permission to download, reproduce, alter or redistribute a video.</p>
+            <p>Respect copyright, privacy, image rights, trademarks and platform terms. Do not remove rights-management information unlawfully or distribute someone else’s private content without authorization.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>5. Access Restrictions and Prohibited Use</h2>
+            <p>Do not use Vidnaro to bypass DRM, payment requirements, authentication, access controls or a creator’s disabled-download settings. Private and login-required social-video downloading is not supported.</p>
+            <p>Do not use the app to exploit or abuse children, distribute unlawful sexual material, threaten or harass others, facilitate violence or crime, spread malware, interfere with systems, or otherwise violate applicable law. Do not overload the download service, exploit security weaknesses or send unauthorized automated requests.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>6. Third-Party Platforms and Browser</h2>
+            <p>Vidnaro is independent of and is not endorsed by YouTube, Instagram, TikTok, Facebook, Snapchat, X/Twitter, Dailymotion, WhatsApp or other platforms. Their names and marks belong to their respective owners. Their terms, access rules and privacy policies apply when you use their services.</p>
+            <p><strong>YouTube Note:</strong> YouTube links are supported for opening, browsing and saving links, not downloading through Vidnaro. Other platforms may block requests, change formats, require their own app, or stop supporting a method at any time.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>7. Servers, Files and Your Device</h2>
+            <p>Protect your device and obtain the app through its official distribution channel. Do not bypass app verification or abuse the download service. Your network charges, data usage and available device storage are your responsibility.</p>
+            <p>Review sources before downloading. Vidnaro is not a malware scanner and cannot verify every external file. Keep Android security protections enabled. Back up important files yourself.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>8. Availability and Updates</h2>
+            <p>Features may be changed, limited or discontinued, and technical errors or interruptions can occur. Downloads can fail because of server outages, source restrictions, network conditions, unsupported files or device limitations. No specific download speed, video quality, title accuracy, or continuous access is promised.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>9. Privacy</h2>
+            <p>The Privacy Policy separately explains local data, server requests, the browser, file selection, notifications, support communications and your choices. It is accessible in Settings. Read it before using features that send links to our download service.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>10. Disclaimers and Responsibility</h2>
+            <p>To the extent permitted by applicable law, the app is provided as available without promises that it will be uninterrupted, error-free, meet every requirement, or make every source accessible. You remain responsible for selecting lawful content and permitted methods.</p>
+        </div>
+
+        <div class="section-card">
+            <h2>11. Ending Use and Changes to These Terms</h2>
+            <p>You may stop using the app and uninstall it at any time. Permission to use it may end if you materially misuse it or breach these terms, subject to any notice or remedy required by law.</p>
+        </div>
+
+        <!-- Contact Box -->
+        <div class="contact-box">
+            <h3>Questions or Support?</h3>
+            <p>Contact us with questions, concerns, or legal notices regarding these terms.</p>
+            <a href="mailto:info@epartpal.com" class="email-btn">Contact Legal Team</a>
+        </div>
+
+        <div class="footer">
+            © Vidnaro. All rights reserved. • Publisher: Vidnaro
+        </div>
+    </div>
+
+</body>
+</html>

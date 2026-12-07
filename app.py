@@ -238,7 +238,7 @@ def health():
                        "age_seconds": int(time.monotonic() - last_failure["at"])} if last_failure else None)
         if diagnostic and "media_host" in last_failure:
             diagnostic["media_host"] = last_failure["media_host"]
-    return {"ok": True, "version": "1.2.1", "public_service_configured": public_api.configured(), "verification_diagnostics": public_api.diagnostics(), "configured": len(os.environ.get("API_KEY", "")) >= 32,
+    return {"ok": True, "version": "1.2.2", "public_service_configured": public_api.configured(), "verification_diagnostics": public_api.diagnostics(), "configured": len(os.environ.get("API_KEY", "")) >= 32,
             "tls_client_available": importlib.util.find_spec("curl_cffi") is not None,
             "last_failure": diagnostic}
 

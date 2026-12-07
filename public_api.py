@@ -6,6 +6,7 @@ import collections
 import hmac
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -53,15 +54,34 @@ def deny(code=403, reason='verification_failed'):
     record(reason, rejected=True)
     raise HTTPException(code, {'code': reason, 'message': 'Download verification unavailable' if code == 503 else 'Download verification failed'})
 
+def nonce_bytes(value):
+    """Strict 32-byte challenge, with equivalent Base64 transport accepted."""
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_+/\-]{43}=?', value):
+        return None
+    canonical = value.rstrip('=').replace('+', '-').replace('/', '_')
+    try:
+        decoded = base64.b64decode(canonical + '=', altchars=b'-_', validate=True)
+    except ValueError:
+        return None
+    if len(decoded) != 32 or base64.urlsafe_b64encode(decoded).decode().rstrip('=') != canonical:
+        return None
+    return decoded
+
+def matching_nonce(received, expected):
+    actual, original = nonce_bytes(received), nonce_bytes(expected)
+    return actual is not None and original is not None and hmac.compare_digest(actual, original)
+
 def verify(payload, nonce):
     try:
         request = payload['requestDetails']
         app = payload['appIntegrity']
         age = time.time() * 1000 - int(request['timestampMillis'])
         certs = {base64.urlsafe_b64decode(c + '=' * (-len(c) % 4)).hex() for c in app.get('certificateSha256Digest', [])}
+        if not matching_nonce(request['nonce'], nonce):
+            record('nonce_value_differs' if nonce_bytes(request['nonce']) is not None else 'nonce_format_invalid')
         checks = [
             (request['requestPackageName'] == PACKAGE, 'request_package_mismatch'),
-            (hmac.compare_digest(request['nonce'], nonce), 'nonce_mismatch'),
+            (matching_nonce(request['nonce'], nonce), 'nonce_mismatch'),
             (-30000 <= age <= 120000, 'token_timestamp_invalid'),
             (app['appRecognitionVerdict'] == 'PLAY_RECOGNIZED', 'app_unrecognized'),
         ]
@@ -82,6 +102,8 @@ def verify(payload, nonce):
                 deny(reason=reason)
     except (KeyError, ValueError, TypeError):
         deny(reason='invalid_verdict')
+    if request['nonce'] != nonce:
+        record('nonce_encoding_normalized')
     record('integrity_verified')
 
 def decode(token):
